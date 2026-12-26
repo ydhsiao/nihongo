@@ -28,6 +28,7 @@ main{width:100%;overflow-wrap:anywhere}.grid{grid-template-columns:minmax(0,1fr)
 .pick{gap:4px;font-size:.85em}.pick select{padding:5px 2px}
 .sync{font-size:.85em}#status{font-size:.9em}
 .why{white-space:pre-line;background:var(--card);border-radius:14px;padding:12px}.lesson{margin:8px 0}.lesson summary{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;font-weight:bold}
+.card button.xbox,button.xbox{width:30px;height:30px;padding:0;flex:none;border:2px solid #dc2626;border-radius:6px;background:#fff;color:#dc2626;font-weight:bold}.card.bad{box-shadow:inset 4px 0 0 #dc2626}
 </style></head><body><main>
 <header><div class="bar"><button id="back">上一頁</button><button id="home">首頁</button><button id="theme">亮／暗</button>
 
@@ -83,6 +84,9 @@ function modal(text,buttons){const d=$('dlg');d.replaceChildren(el('div',text));
 const label=w=>w[0]===w[1]?w[0]:w[0]+'（'+w[1]+'）';
 const detail=w=>modal(w[0]+'\n讀音：'+w[1]+'\n意思：'+w[2]+'\n分類：'+w[3]+(NOTES[w[0]]?'\n\n'+NOTES[w[0]]:''),[['發音',()=>say(w[1])],['關閉']]);
 function mark(c,on){const r=c.closest('.card')||document.querySelector('#view p.big');r&&r.classList.toggle('star',on)}
+// red cross box on words that were answered wrong; removed only after confirming
+function cross(key){const b=el('button','✕','xbox',()=>modal('「'+key+'」是答錯過的字。\n確定要從錯題中拿掉嗎？',[['保留'],['確定拿掉',()=>{change('wrong',key,false);
+ if(screen==='list'){list()}else{document.querySelectorAll('#view .xbox').forEach(x=>x.remove())}}]]));b.setAttribute('aria-label','答錯過');return b}
 function tick(key){const c=el('input');c.type='checkbox';c.checked=star.has(key);c.setAttribute('aria-label','要注意');
  c.onchange=()=>{if(c.checked){change('star',key,true);mark(c,true);return}c.checked=true;
   modal('要把「'+key+'」從要注意清單移除嗎？',[['保留'],['移除',()=>{c.checked=false;change('star',key,false);mark(c,false)}]])};return c}
@@ -105,8 +109,10 @@ function home(){only=null;screen='home';$('view').replaceChildren();$('sub').rep
 function list(){screen='list';const l=pool();$('view').replaceChildren();$('sub').replaceChildren();const bar=el('div','','bar'),rows=[];
  const fill=(n,w)=>{const a=[];if(show[0]&&w[0]!==w[1])a.push(w[0]);if(show[1])a.push(w[1]);else if(show[0]&&w[0]===w[1])a.push('（沒有漢字）');n.textContent=(l.indexOf(w)+1)+'. '+([a.join('　'),show[2]?w[2]:''].filter(Boolean).join('\n')||'・・・')};
  ['漢字','假名','中文'].forEach((t,i)=>{const b=el('button',t,show[i]?'on':'',()=>{show[i]=!show[i];save('show',show);b.className=show[i]?'on':'';rows.forEach((n,k)=>fill(n,l[k]))});bar.append(b)});$('sub').append(bar);
+ if((only==='wrong'||$('cat').value==='我的錯題')&&l.length)$('sub').append(el('button','清除這些錯題（'+l.length+'）','',()=>modal('要清除清單中的 '+l.length+' 個錯題嗎？',[['取消'],['清除',()=>{l.forEach(w=>change('wrong',w[0],false));list()}]])));
  if(only){const q=el('div','','bar');q.append(el('span',(only==='wrong'?'錯題':'要注意')+' '+l.length+' 個，測驗：'));[0,1,4,5].forEach(i=>q.append(el('button',MODES[i],'',()=>begin(i))));add(q)}
- l.forEach(w=>{const r=el('div','',star.has(w[0])?'card star':'card'),n=el('span');fill(n,w);rows.push(n);r.append(tick(w[0]),n,el('button','解說','',()=>detail(w)),el('button','發音','',()=>say(w[1])));add(r)})}
+ l.forEach(w=>{const r=el('div','',star.has(w[0])?'card star':'card'),n=el('span');fill(n,w);rows.push(n);r.append(tick(w[0]),n,el('button','解說','',()=>detail(w)),el('button','發音','',()=>say(w[1])));
+ if(wrong.has(w[0])){r.insertBefore(cross(w[0]),n);r.classList.add('bad')}add(r)})}
 function begin(m){last=m;let a=m===2?[]:pool().map(w=>({w,m:m===5?[0,1,3,4][Math.random()*4|0]:m}));
  if(m===2||(m===5&&$('cat').value==='全部'))a=a.concat(CLOZE.filter(c=>sec==='all'||c[3]===sec).map(w=>({w,m:2})));
  if(!a.length){modal('這個範圍沒有題目',[['好']]);return}
@@ -128,10 +134,10 @@ function drill(list,i=0,ok=0){screen='lesson';$('view').replaceChildren();scroll
 function ask(){$('view').replaceChildren();$('sub').replaceChildren();scrollTo(0,0);
  if(pos>=quiz.length){add(el('p','完成！答對 '+score+' / '+quiz.length,'big'),el('button','再來一回','',()=>begin(last)));return}
  const {w:q,m}=quiz[pos],spoken=m===2?q[0].replace('＿','、'):q[1];add(el('p',MODES[m]+'　'+(pos+1)+' / '+quiz.length+'　答對 '+score,'mid'));
- const tools=el('div','','bar');tools.append(el('button','聽發音','',()=>say(spoken)));if(m!==2){const l=el('label');l.append(tick(q[0]),' 要注意');tools.append(l)}add(tools);
+ const tools=el('div','','bar');tools.append(el('button','聽發音','',()=>say(spoken)));if(m!==2){const l=el('label');l.append(tick(q[0]),' 要注意');tools.append(l);if(wrong.has(q[0]))tools.append(cross(q[0]))}add(tools);
  let done=false;const answer=(ok,text,sound)=>{if(done)return;done=true;if(ok)score++;
-  if(m!==2){if(!ok)change('wrong',q[0],true);else if($('cat').value==='我的錯題')change('wrong',q[0],false)}
-  const b=el('div','','bar');b.append(el('button','發音','',()=>say(sound)));if(m!==2)b.append(el('button','解說','',()=>detail(q)));b.append(el('button','下一題 →','',()=>{pos++;ask()}));
+  if(m!==2){if(!ok)change('wrong',q[0],true);}
+  const b=el('div','','bar');if(m!==2&&wrong.has(q[0])&&!document.querySelector('#view .xbox'))b.append(cross(q[0]));b.append(el('button','發音','',()=>say(sound)));if(m!==2)b.append(el('button','解說','',()=>detail(q)));b.append(el('button','下一題 →','',()=>{pos++;ask()}));
   add(el('p',(ok?'正解・答對了！':'不正解・再記一次')+'　'+text,'mid'),b);b.scrollIntoView({block:'center'})};
  if(m===3){add(el('p',q[2],'big'));if(q[0]!==q[1])add(el('p',q[0],'big'));const i=el('input');i.placeholder='輸入假名';const b=el('div','','bar');
   b.append(i,el('button','確認','',()=>answer(plain(i.value)===plain(q[1]),label(q),q[1])));add(b);return}
